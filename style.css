@@ -76,15 +76,24 @@
 }
 #epm_panel .epm-kotag { font-size: .78em; opacity: .8; margin-bottom: 2px; }
 #epm_panel .epm-kotitle { font-weight: 700; }
-#epm_panel .epm-pick {
-    align-self: flex-end; padding: 8px 14px; min-height: 36px; box-sizing: border-box; font-size: .92em;
-    border: 1px solid var(--epm-accent) !important; border-radius: 8px !important;
-    background: color-mix(in srgb, var(--epm-accent) 18%, transparent) !important; color: var(--epm-fg) !important;
+#epm_panel .epm-cardbtns { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
+#epm_panel .epm-pick, #epm_panel .epm-save, #epm_panel .epm-del {
+    padding: 8px 14px; min-height: 36px; box-sizing: border-box; font-size: .92em; white-space: nowrap;
+    border: 1px solid var(--epm-line) !important; border-radius: 8px !important;
+    background: var(--epm-soft) !important; color: var(--epm-fg) !important;
 }
+#epm_panel .epm-pick {
+    border-color: var(--epm-accent) !important;
+    background: color-mix(in srgb, var(--epm-accent) 18%, transparent) !important;
+}
+#epm_panel .epm-save.epm-sel { border-color: var(--epm-accent) !important; font-weight: 700; }
+#epm_panel .epm-save.epm-sel i { color: var(--epm-accent); }
+#epm_panel .epm-count { font-size: .8em; padding: 1px 7px; border-radius: 999px !important; background: color-mix(in srgb, var(--epm-fg) 15%, transparent); }
+#epm_panel .epm-empty { padding: 18px 10px; text-align: center; color: var(--epm-dim); border: 1px dashed var(--epm-line); border-radius: 10px !important; }
 #epm_panel .epm-raw pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .8em; max-height: 200px; overflow: auto; }
 
 @media (hover: hover) {
-    #epm_panel .epm-tab:hover, #epm_panel .epm-chip:hover, #epm_panel .epm-stop:hover { border-color: var(--epm-accent) !important; }
+    #epm_panel .epm-tab:hover, #epm_panel .epm-chip:hover, #epm_panel .epm-stop:hover, #epm_panel .epm-save:hover, #epm_panel .epm-del:hover { border-color: var(--epm-accent) !important; }
     #epm_panel .epm-go[role=button]:hover, #epm_panel .epm-pick:hover { background: color-mix(in srgb, var(--epm-accent) 32%, transparent) !important; }
 }
 
@@ -99,7 +108,8 @@
         padding-right: 28px; box-sizing: border-box;
     }
     #epm_panel .epm-chip { min-height: 36px; }
-    #epm_panel .epm-pick { align-self: stretch; text-align: center; }
+    #epm_panel .epm-cardbtns > div { flex: 1; text-align: center; }
+    #epm_panel .epm-tab { padding: 9px 4px; font-size: .92em; }
 }
 
 #epm_input_btn.epm-hidden { display: none; }

@@ -1,6 +1,6 @@
 // Episode Maker — 지금 채팅의 전체 문맥을 읽고 다음 에피소드 3개를 제안한다.
 const MODULE = 'episode_maker';
-const VERSION = '0.1.1';
+const VERSION = '0.1.2';
 
 const DEFAULT_PROMPT = `[Pause the roleplay here. Do NOT continue the story and do NOT write the next reply. For this single response you are the story editor of this roleplay.]
 
@@ -63,7 +63,7 @@ const DEFAULTS = {
 
 const ctx = () => SillyTavern.getContext();
 let S;
-const state = { busy: false, episodes: [], error: '', picked: {}, note: '', raw: '', chatId: null };
+const state = { view: 'make', busy: false, episodes: [], error: '', picked: {}, note: '', raw: '', chatId: null };
 let $panel = null;
 let popupOpen = false;
 
@@ -158,6 +158,29 @@ function parseEpisodes(raw) {
     return (out.length > whole.length ? out : whole).slice(0, 3);
 }
 
+// ── 저장함 (채팅별: chatMetadata에 넣어 그 캐릭터의 그 대화에만 남는다) ──
+function savedList() {
+    const md = ctx().chatMetadata;
+    if (!md) return [];
+    if (!md[MODULE]) md[MODULE] = {};
+    if (!Array.isArray(md[MODULE].saved)) md[MODULE].saved = [];
+    return md[MODULE].saved;
+}
+const sameEp = (a, b) => a.en === b.en && a.titleEn === b.titleEn;
+const isSaved = (ep) => savedList().some((x) => sameEp(x, ep));
+function hasChat() { const c = ctx(); return !!c.getCurrentChatId?.() && (c.characterId !== undefined || !!c.groupId); }
+
+async function toggleSave(ep) {
+    if (!ep) return;
+    if (!hasChat()) { toastr.warning('열린 채팅이 없어 저장할 수 없습니다.', 'Episode Maker'); return; }
+    const list = savedList();
+    const i = list.findIndex((x) => sameEp(x, ep));
+    if (i >= 0) list.splice(i, 1);
+    else list.push({ titleEn: ep.titleEn, en: ep.en, titleKo: ep.titleKo, ko: ep.ko, at: Date.now() });
+    render();
+    await ctx().saveMetadata();
+}
+
 // ── 생성 ─────────────────────────────────────────────
 async function generate() {
     if (state.busy) return;
@@ -188,8 +211,7 @@ async function generate() {
     }
 }
 
-function choose(i) {
-    const ep = state.episodes[i];
+function choose(ep) {
     if (!ep) return;
     // 한글 번역은 넣지 않는다. 영문만.
     const tpl = S.insertTemplate || '{{text}}';
@@ -216,23 +238,35 @@ function render() {
         return `<div class="epm-group"><div class="epm-glabel">${esc(g.name)}</div><div class="epm-chips">${items}</div></div>`;
     }).join('');
 
-    const cards = state.episodes.map((ep, i) => `
+    const saved = savedList();
+    const showSaved = state.view === 'saved';
+    const list = showSaved ? saved : state.episodes;
+    const cards = list.map((ep, i) => `
         <div class="epm-card">
             <div class="epm-num">${i + 1}</div>
             <div class="epm-body">
                 <div class="epm-title">${esc(ep.titleEn || `Episode ${i + 1}`)}</div>
                 <div class="epm-en">${esc(ep.en)}</div>
                 ${S.showKo && (ep.ko || ep.titleKo) ? `<div class="epm-ko"><div class="epm-kotag">한글 번역 · 입력되지 않음</div>${ep.titleKo ? `<div class="epm-kotitle">${esc(ep.titleKo)}</div>` : ''}<div>${esc(ep.ko)}</div></div>` : ''}
-                <div class="epm-pick" role="button" tabindex="0" data-i="${i}"><i class="fa-solid fa-check"></i> 이 에피소드 선택</div>
+                <div class="epm-cardbtns">
+                    ${showSaved
+        ? `<div class="epm-del" role="button" tabindex="0" data-i="${i}"><i class="fa-solid fa-trash"></i> 삭제</div>`
+        : `<div class="epm-save ${isSaved(ep) ? 'epm-sel' : ''}" role="button" tabindex="0" data-i="${i}"><i class="fa-solid fa-bookmark"></i> ${isSaved(ep) ? '저장됨' : '저장하기'}</div>`}
+                    <div class="epm-pick" role="button" tabindex="0" data-i="${i}"><i class="fa-solid fa-check"></i> 선택</div>
+                </div>
             </div>
         </div>`).join('');
 
     $panel.html(`
         <div class="epm-head"><i class="fa-solid fa-clapperboard"></i> 에피소드 메이커 <span class="epm-ver">v${VERSION}</span></div>
         <div class="epm-tabs">
-            <div class="epm-tab ${!manual ? 'epm-sel' : ''}" role="button" tabindex="0" data-mode="auto"><i class="fa-solid fa-wand-magic-sparkles"></i> 자동</div>
-            <div class="epm-tab ${manual ? 'epm-sel' : ''}" role="button" tabindex="0" data-mode="manual"><i class="fa-solid fa-sliders"></i> 수동</div>
+            <div class="epm-tab ${!showSaved && !manual ? 'epm-sel' : ''}" role="button" tabindex="0" data-mode="auto"><i class="fa-solid fa-wand-magic-sparkles"></i> 자동</div>
+            <div class="epm-tab ${!showSaved && manual ? 'epm-sel' : ''}" role="button" tabindex="0" data-mode="manual"><i class="fa-solid fa-sliders"></i> 수동</div>
+            <div class="epm-tab ${showSaved ? 'epm-sel' : ''}" role="button" tabindex="0" data-mode="saved"><i class="fa-solid fa-bookmark"></i> 저장함 <span class="epm-count">${saved.length}</span></div>
         </div>
+        ${showSaved ? `<div class="epm-hint">이 대화에 저장해 둔 에피소드 후보입니다. 다른 대화에는 보이지 않습니다.</div>
+        ${saved.length ? '' : '<div class="epm-empty">아직 저장한 후보가 없습니다. 제안받은 카드에서 "저장하기"를 눌러 보세요.</div>'}
+        <div class="epm-results">${cards}</div>` : `
         <div class="epm-hint">${manual ? '원하는 방향을 고르거나 직접 적어 주세요. 고르지 않은 부분은 AI가 이야기에 맞게 정합니다.' : '지금까지의 이야기를 읽고 AI가 알아서 3개를 제안합니다.'}</div>
         ${manual ? `<div class="epm-manual">${chips}
             <textarea class="epm-note text_pole" rows="2" placeholder="직접 입력 (예: 둘이 처음으로 크게 다투는 이야기)">${esc(state.note)}</textarea></div>` : ''}
@@ -243,7 +277,7 @@ function render() {
         </div>
         ${state.error ? `<div class="epm-error"><i class="fa-solid fa-triangle-exclamation"></i> ${esc(state.error)}</div>` : ''}
         <div class="epm-results">${cards}</div>
-        ${state.error && state.raw && !state.episodes.length ? `<details class="epm-raw"><summary>모델이 보낸 원문 보기</summary><pre>${esc(state.raw)}</pre></details>` : ''}
+        ${state.error && state.raw && !state.episodes.length ? `<details class="epm-raw"><summary>모델이 보낸 원문 보기</summary><pre>${esc(state.raw)}</pre></details>` : ''}`}
     `);
     const sc = $panel.closest('.popup-content, .popup-body');
     if (sc.length) sc.scrollTop(keep);
@@ -258,7 +292,14 @@ function onActivate(sel, fn) {
 
 function buildPanel() {
     $panel = $('<div id="epm_panel"></div>');
-    onActivate('.epm-tab', function () { S.mode = this.dataset.mode; save(); render(); });
+    onActivate('.epm-tab', function () {
+        if (this.dataset.mode === 'saved') state.view = 'saved';
+        else { state.view = 'make'; S.mode = this.dataset.mode; save(); }
+        render();
+    });
+    const shown = () => (state.view === 'saved' ? savedList() : state.episodes);
+    onActivate('.epm-save', function () { toggleSave(state.episodes[Number(this.dataset.i)]); });
+    onActivate('.epm-del', function () { toggleSave(savedList()[Number(this.dataset.i)]); });
     onActivate('.epm-chip', function () {
         const g = this.dataset.g, k = this.dataset.k;
         const arr = state.picked[g] || (state.picked[g] = []);
@@ -268,7 +309,7 @@ function buildPanel() {
     });
     onActivate('.epm-go[role=button]', () => generate());
     onActivate('.epm-stop', () => ctx().stopGeneration?.());
-    onActivate('.epm-pick', function () { choose(Number(this.dataset.i)); });
+    onActivate('.epm-pick', function () { choose(shown()[Number(this.dataset.i)]); });
     $panel.on('input', '.epm-note', function () { state.note = this.value; });
     $panel.on('keydown', '.epm-note', (e) => { if (e.key === 'Enter') e.stopPropagation(); });
 }
@@ -366,8 +407,8 @@ jQuery(async () => {
     const c = ctx();
     c.eventSource.on(c.eventTypes.CHAT_CHANGED, () => {
         if (state.busy) return;
-        state.episodes = []; state.error = ''; state.raw = ''; state.chatId = null;
+        state.episodes = []; state.error = ''; state.raw = ''; state.chatId = null; state.view = 'make';
         render();
     });
-    globalThis.EpisodeMaker = { state, get settings() { return S; }, open, generate, buildPrompt, parseEpisodes, VERSION };
+    globalThis.EpisodeMaker = { state, get settings() { return S; }, open, generate, buildPrompt, savedList, parseEpisodes, VERSION };
 });
