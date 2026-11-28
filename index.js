@@ -1,6 +1,6 @@
 // Episode Maker — 지금 채팅의 전체 문맥을 읽고 다음 에피소드 3개를 제안한다.
 const MODULE = 'episode_maker';
-const VERSION = '0.1.0';
+const VERSION = '0.1.1';
 
 const DEFAULT_PROMPT = `[Pause the roleplay here. Do NOT continue the story and do NOT write the next reply. For this single response you are the story editor of this roleplay.]
 
@@ -22,8 +22,30 @@ const DIRECTION_AUTO = 'Direction: none given. Choose the directions that best f
 const DIRECTION_MANUAL_HEAD = 'Direction requested by the user (all 3 ideas must follow it, while still differing from each other):';
 const DIRECTION_MANUAL_TAIL = 'Anything not specified above, decide yourself so that it fits the characters and the story.';
 
+// 손대지 않은 예전 기본 장르 목록은 새 목록으로 바꿔 준다
+const OLD_GENRE_ITEMS = [
+    '로맨스=romance\n일상=slice of life\n코미디=comedy\n드라마=drama\n미스터리=mystery\n스릴러=thriller\n액션=action\n모험=adventure\n호러=horror\n판타지=fantasy',
+];
+const GENRE_ITEMS = [
+    '플러프=fluff (sweet, cozy, low-stakes)',
+    '로맨스=romance',
+    '로맨틱 코미디=romantic comedy',
+    '일상=slice of life',
+    '크랙=crack (absurd, over-the-top comedy)',
+    '앵스트=angst (emotional pain and turmoil)',
+    '허트/컴포트=hurt/comfort (one is hurt or struggling and the other cares for them)',
+    '웜프=whump (the character is put through heavy suffering)',
+    '비터스위트=bittersweet',
+    '다크=dark (heavy, grim subject matter)',
+    '데드 도브=dead dove: do not eat (dark themes played straight, not softened or redeemed)',
+    '호러=horror',
+    '미스터리=mystery',
+    '액션/모험=action/adventure',
+].join('\n');
+
 const DEFAULT_GROUPS = [
-    { name: '장르', en: 'Genre', items: '로맨스=romance\n일상=slice of life\n코미디=comedy\n드라마=drama\n미스터리=mystery\n스릴러=thriller\n액션=action\n모험=adventure\n호러=horror\n판타지=fantasy' },
+    // 장르는 아오삼식 톤 태그 (그리팅 생성기와 같은 목록)
+    { name: '장르', en: 'Genre / tone', items: GENRE_ITEMS },
     { name: '분위기', en: 'Mood', items: '달달한=sweet\n따뜻한=warm\n설레는=heart-fluttering\n유쾌한=playful\n잔잔한=calm and quiet\n애틋한=bittersweet\n긴장감=tense\n어두운=dark\n슬픈=sad\n관능적인=sensual' },
     { name: '전개', en: 'Development', items: '사건 발생=a sudden incident\n갈등=a conflict arises\n반전=an unexpected twist\n비밀이 드러남=a secret is revealed\n새 인물 등장=a new character appears\n장소 이동=a change of location\n시간 경과=a time skip\n관계 진전=the relationship moves forward\n쉬어가기=a quiet breather' },
 ];
@@ -51,6 +73,9 @@ function loadSettings() {
     S = es[MODULE];
     for (const k of Object.keys(DEFAULTS)) {
         if (S[k] === undefined) S[k] = structuredClone(DEFAULTS[k]);
+    }
+    for (const g of S.groups) {
+        if (g.name === '장르' && OLD_GENRE_ITEMS.includes(String(g.items).trim())) { g.items = GENRE_ITEMS; g.en = 'Genre / tone'; }
     }
 }
 const save = () => ctx().saveSettingsDebounced();
