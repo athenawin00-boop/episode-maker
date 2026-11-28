@@ -1,0 +1,12 @@
+{
+    "display_name": "Episode Maker",
+    "loading_order": 100,
+    "requires": [],
+    "optional": [],
+    "js": "index.js",
+    "css": "style.css",
+    "author": "athenawin00-boop",
+    "version": "0.1.0",
+    "auto_update": false,
+    "homePage": "https://github.com/athenawin00-boop/episode-maker"
+}
